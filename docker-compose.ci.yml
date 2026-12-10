@@ -5,3 +5,6 @@ services:
 
   frontend:
     image: ${FRONTEND_IMAGE}
+  
+  log:
+    image: ${LOG_IMAGE}
