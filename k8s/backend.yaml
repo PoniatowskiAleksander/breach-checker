@@ -1,28 +1,26 @@
+# Backend: dwie repliki za jednym Service "backend"
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend
 spec:
-  replicas: 2
+  replicas: 2                     # stan pożądany: zawsze dwa Pody
   selector:
     matchLabels:
-      app: backend
-  template:
+      app: backend                # Deployment zarządza Podami z tą etykietą
+  template:                       # wzór Poda - z niego powstaje każda replika
     metadata:
       labels:
         app: backend
     spec:
       containers:
         - name: backend
-          image: breach-checker-backend:lab10
+          image: breach-checker-backend:lab11
           imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: backend-config  # DB_HOST, REDIS_HOST, LOG_URL - wszystkie klucze jako zmienne
           env:
-            - name: REDIS_HOST
-              value: redis
-            - name: LOG_URL
-              value: http://log:5001/log
-            - name: DB_HOST
-              value: db
             - name: DB_NAME
               valueFrom:
                 secretKeyRef: { name: breach-checker, key: POSTGRES_DB }
@@ -34,27 +32,36 @@ spec:
                 secretKeyRef: { name: breach-checker, key: POSTGRES_PASSWORD }
           ports:
             - containerPort: 5000
+          readinessProbe:             # gotowy = /health odpowiada 200 (baza działa); nie = Service pomija Pod
+            httpGet:
+              path: /health
+              port: 5000
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:              # żywy = proces przyjmuje połączenia; nie = restart kontenera
+            tcpSocket:
+              port: 5000
+            periodSeconds: 10
+          # Utwardzenie - te same ustawienia co w docker-compose.yml
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true      # read_only: true
+            allowPrivilegeEscalation: false   # no-new-privileges:true
             capabilities:
-              drop: ["ALL"]
-          volumeMounts:            
+              drop: ["ALL"]                   # cap_drop: [ALL]
+          volumeMounts:
             - name: tmp
-              mountPath: /tmp
-      volumes:                     
+              mountPath: /tmp                 # tmpfs: [/tmp] - gunicorn potrzebuje zapisywalnego /tmp
+      volumes:
         - name: tmp
           emptyDir:
-            medium: Memory
-
-        
+            medium: Memory                    # katalog w pamięci RAM, jak tmpfs
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend
+  name: backend                   # nginx.conf: proxy_pass http://backend:5000/
 spec:
   selector:
-    app: backend
+    app: backend                  # ruch trafia do wszystkich Podów z tą etykietą
   ports:
     - port: 5000

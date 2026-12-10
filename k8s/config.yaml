@@ -1,0 +1,9 @@
+# Konfiguracja backendu bez danych wrażliwych - może być w repozytorium (hasło jest w Secrecie)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  DB_HOST: db
+  REDIS_HOST: redis
+  LOG_URL: http://log:5001/log

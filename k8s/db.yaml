@@ -1,9 +1,22 @@
+# PostgreSQL: wolumen (PVC), Deployment z jedną repliką i Service "db"
+apiVersion: v1
+kind: PersistentVolumeClaim       # żądanie miejsca na dysku - dane przeżyją wymianę Poda
+metadata:
+  name: pgdata
+spec:
+  accessModes: [ReadWriteOnce]    # wolumen podłączony do jednego węzła naraz
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: db
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: db
@@ -38,7 +51,8 @@ spec:
               subPath: leaked-sha1.txt
       volumes:
         - name: pgdata
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: pgdata
         - name: db-init
           configMap:
             name: db-init
